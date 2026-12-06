@@ -44,8 +44,13 @@ public static class SlotCalculator
         IReadOnlyList<SlotBooking> existingBookings,
         DateTime now,
         bool isClosedException = false,
-        int? capacity = null)
+        int? capacity = null,
+        TimeSpan utcOffset = default)
     {
+        // The weekly schedule is wall-clock time at the business ("the boat
+        // sails at 06:00"), the slots returned are UTC instants. utcOffset is
+        // the business's offset east of UTC on `date`; zero keeps the old
+        // reading of the schedule as UTC for callers that do not pass it.
         // FR-AS6: a one-off closed date (holiday/closure) overrides the
         // otherwise-open weekly schedule for just that day.
         if (isClosedException)
@@ -61,8 +66,9 @@ public static class SlotCalculator
         var shared = capacity is > 1;
 
         var slots = new List<SlotResult>();
-        var cursor = date.Date.Add(dayStart);
-        var dayEndTime = date.Date.Add(dayEnd);
+        var localMidnightUtc = date.Date - utcOffset;
+        var cursor = localMidnightUtc.Add(dayStart);
+        var dayEndTime = localMidnightUtc.Add(dayEnd);
         var step = TimeSpan.FromMinutes(duration);
 
         while (cursor.Add(step) <= dayEndTime)

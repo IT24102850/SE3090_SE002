@@ -8,7 +8,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import axios from 'axios';
-import EmbedBookingPage, { matchService } from './EmbedBookingPage';
+import EmbedBookingPage, { matchService, resolveTimeZone, utcOffsetMinutes } from './EmbedBookingPage';
 
 vi.mock('axios');
 const mocked = axios as unknown as { get: ReturnType<typeof vi.fn>; post: ReturnType<typeof vi.fn>; isAxiosError: () => boolean };
@@ -67,6 +67,17 @@ describe('EmbedBookingPage without departures', () => {
         expect.objectContaining({ params: expect.objectContaining({ bookingTypeId: 'whale' }) })));
   });
 
+  it("asks for slots in the business's time zone, not the visitor's", async () => {
+    renderAt('?service=whale');
+    await screen.findByRole('combobox', { name: 'Tour' });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /^(Choose|Service)$/ }), 'boat');
+    const date = document.querySelector('input[type="date"]') as HTMLInputElement;
+    await userEvent.type(date, '2030-01-15');
+    await waitFor(() =>
+      expect(mocked.get).toHaveBeenCalledWith(expect.stringContaining('/bookings/available-slots'),
+        expect.objectContaining({ params: expect.objectContaining({ tz: 330 }) })));
+  });
+
   it('keeps add-ons such as hotel pickup out of the tour list', async () => {
     renderAt();
     const tour = await screen.findByRole('combobox', { name: 'Tour' });
@@ -89,5 +100,20 @@ describe('matchService', () => {
     expect(matchService(types, 'Coastal Boat Tour')?.id).toBe('coastal');
     expect(matchService(types, 'snorkeling')).toBeUndefined();
     expect(matchService(types, '')).toBeUndefined();
+  });
+});
+
+describe('business time zone', () => {
+  it('works out the offset east of UTC, including half-hour and DST zones', () => {
+    expect(utcOffsetMinutes('Asia/Colombo', '2026-12-30')).toBe(330);
+    expect(utcOffsetMinutes('UTC', '2026-12-30')).toBe(0);
+    expect(utcOffsetMinutes('Europe/London', '2026-07-01')).toBe(60);
+    expect(utcOffsetMinutes('America/New_York', '2026-12-30')).toBe(-300);
+  });
+
+  it('defaults to Sri Lanka and ignores a zone the browser does not know', () => {
+    expect(resolveTimeZone(null)).toBe('Asia/Colombo');
+    expect(resolveTimeZone('Not/AZone')).toBe('Asia/Colombo');
+    expect(resolveTimeZone('Europe/London')).toBe('Europe/London');
   });
 });

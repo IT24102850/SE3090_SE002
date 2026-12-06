@@ -42,6 +42,25 @@ public class AvailabilityAndConflictTests
     }
 
     [Fact]
+    public void A_local_schedule_is_laid_out_in_the_business_time_zone()
+    {
+        // Mirissa: one 4-hour sailing at 06:00 Sri Lanka time (UTC+05:30).
+        // The schedule is wall-clock time, so the single slot is 00:30-04:30 UTC.
+        var dawn = new ResourceSchedule
+        {
+            DayOfWeek = 1, StartTime = TimeSpan.FromHours(6), EndTime = TimeSpan.FromHours(10), IsAvailable = true,
+        };
+        var (isOpen, slots) = SlotCalculator.Calculate(
+            Monday, dawn, 240, 0, 0, Array.Empty<SlotBooking>(), Monday.AddDays(-1),
+            utcOffset: TimeSpan.FromMinutes(330));
+
+        Assert.True(isOpen);
+        var slot = Assert.Single(slots);
+        Assert.Equal(Monday.AddMinutes(30), slot.StartTime);
+        Assert.Equal(Monday.AddHours(4).AddMinutes(30), slot.EndTime);
+    }
+
+    [Fact]
     public void A_slot_that_would_run_past_closing_is_not_offered()
     {
         // 90-minute slots into an 8-hour day: 5 fit (09:00-16:30), the sixth

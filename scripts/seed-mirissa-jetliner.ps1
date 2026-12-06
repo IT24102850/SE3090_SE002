@@ -124,8 +124,8 @@ $customAttrs = @{
 } | ConvertTo-Json -Compress
 
 $resources = @(
-    @{ Name = "Whale Watching Boat - Dawn Departure";   Departure = "06:30:00"; End = "10:30:00"; Id = $null }
-    @{ Name = "Whale Watching Boat - Morning Cruise";   Departure = "10:00:00"; End = "14:00:00"; Id = $null }
+    # One sailing a day, 06:00 from Mirissa Harbour (operator, 2026-12).
+    @{ Name = "Whale Watching Boat - Morning Departure"; Departure = "06:00:00"; End = "10:00:00"; Id = $null }
 )
 
 foreach ($res in $resources) {

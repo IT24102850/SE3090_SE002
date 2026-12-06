@@ -18,6 +18,9 @@
  *                           the tour this page sells (booking type name or id),
  *                           so the form opens on it with its prices; visitors
  *                           can still pick another tour
+ *   data-timezone="Asia/Colombo"
+ *                           the business's IANA time zone (default Asia/Colombo).
+ *                           Opening hours are read, and times shown, in it.
  *   data-whatsapp="94777728439"
  *                           the business's WhatsApp number (country code, digits
  *                           only). When set, confirming a booking also opens
@@ -63,6 +66,8 @@
     if (whatsapp) params.push('whatsapp=' + encodeURIComponent(whatsapp.replace(/[^0-9]/g, '')));
     var service = host.getAttribute('data-service');
     if (service) params.push('service=' + encodeURIComponent(service));
+    var timeZone = host.getAttribute('data-timezone');
+    if (timeZone) params.push('tz=' + encodeURIComponent(timeZone));
     params = params.concat(attributionParams());
 
     var frame = document.createElement('iframe');

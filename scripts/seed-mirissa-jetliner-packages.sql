@@ -126,10 +126,10 @@ SELECT gen_random_uuid(), ctx.tenant_id, br.branch_id,
        now(), now()
 FROM _seed_ctx ctx, _seed_branch br,
      (VALUES
-        ('Whale Watching Boat - Dawn Departure',  'MJL-DEP-0630', '06:30',
-         'Upper-deck vessel departing Mirissa Harbour at 06:30. Certified crew, international whale-watching approach guidelines.'),
-        ('Whale Watching Boat - Morning Cruise',  'MJL-DEP-1000', '10:00',
-         'Second daily sailing from Mirissa Harbour at 10:00. Same vessel class and inclusions as the dawn departure.')
+        -- One sailing a day (operator, 2026-12). The 06:30 + 10:00 pair this
+        -- used to seed is retired by fix-mirissa-jetliner-single-departure.sql.
+        ('Whale Watching Boat - Morning Departure', 'MJL-DEP-0600', '06:00',
+         'Daily morning sailing from Mirissa Harbour at 06:00. Upper-deck vessel, certified crew, international whale-watching approach guidelines.')
      ) AS v(name, code, departure_time, description)
 WHERE NOT EXISTS (SELECT 1 FROM "resources" r WHERE r."Code" = v.code);
 

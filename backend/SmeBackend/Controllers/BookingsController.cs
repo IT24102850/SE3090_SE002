@@ -80,10 +80,20 @@ public class BookingsController : ControllerBase
     public async Task<IActionResult> GetAvailableSlots(
         [FromQuery] Guid resourceId,
         [FromQuery] DateTime date,
-        [FromQuery] int duration = 60,
-        [FromQuery] Guid? bookingTypeId = null)
+        [FromQuery] int? duration = null,
+        [FromQuery] Guid? bookingTypeId = null,
+        [FromQuery] int tz = 0)
     {
         date = DateTimeUtil.AsUtc(date);
+
+        // `tz` is the business's offset east of UTC in minutes on `date`
+        // (330 for Sri Lanka), the same convention the report endpoints use.
+        // The weekly schedule is local wall-clock time, so without it a boat
+        // that sails at 06:00 was offered at 06:00 UTC - 11:30 in Mirissa.
+        // Zero (the default) keeps the old behaviour for callers that omit it.
+        var utcOffset = TimeSpan.FromMinutes(Math.Clamp(tz, -14 * 60, 14 * 60));
+        var dayStartUtc = date.Date - utcOffset;
+        var dayEndUtc = dayStartUtc.AddDays(1);
 
         // This endpoint is AllowAnonymous because the public booking widget
         // lives on the business's own website and has no token. Anonymous
@@ -116,11 +126,18 @@ public class BookingsController : ControllerBase
                 .FirstOrDefaultAsync(bt => bt.Id == bookingTypeId);
             if (bookingType != null)
             {
-                if (duration <= 0) duration = bookingType.DefaultDurationMinutes;
                 bufferBefore = bookingType.BufferMinutesBefore;
                 bufferAfter = bookingType.BufferMinutesAfter;
             }
         }
+
+        // An explicit duration wins, otherwise the booking type's own length.
+        // The old `int duration = 60` default meant the type's length was
+        // never used, so a 4-hour whale-watching sailing was cut into four
+        // 1-hour "slots" a guest could book at 07:30 or 09:30.
+        var slotMinutes = duration is > 0 ? duration.Value
+            : bookingType?.DefaultDurationMinutes is > 0 ? bookingType.DefaultDurationMinutes
+            : 60;
 
         // A shared vessel sells seats, not exclusive use of the day. Null
         // here (the ordinary one-party-at-a-time resource) keeps the
@@ -134,7 +151,7 @@ public class BookingsController : ControllerBase
         var existing = await _db.Bookings.AsNoTracking()
             .HoldingSeats(DateTime.UtcNow)
             .Where(b => b.ResourceId == resourceId
-                && b.StartTime.Date == date.Date
+                && b.StartTime >= dayStartUtc && b.StartTime < dayEndUtc
                 && b.Status != Models.BookingStatus.Rejected)
             .Select(b => new { b.StartTime, b.EndTime, b.TicketBreakdown, b.AttendeeCount })
             .ToListAsync();
@@ -143,10 +160,10 @@ public class BookingsController : ControllerBase
             .AnyAsync(e => e.ResourceId == resourceId && e.Date == date.Date);
 
         var (isOpen, slots) = SlotCalculator.Calculate(
-            date, schedule, duration, bufferBefore, bufferAfter,
+            date, schedule, slotMinutes, bufferBefore, bufferAfter,
             existing.Select(b => new SlotBooking(
                 b.StartTime, b.EndTime, TicketPricing.SeatsUsed(b.TicketBreakdown, b.AttendeeCount))).ToList(),
-            DateTime.UtcNow, isClosedException, capacity);
+            DateTime.UtcNow, isClosedException, capacity, utcOffset);
 
         return Ok(new
         {

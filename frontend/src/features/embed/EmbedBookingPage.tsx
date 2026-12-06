@@ -61,16 +61,37 @@ interface Confirmation {
   tickets: { type: string; qty: number; unitPrice: number; lineTotal: number }[]; total: number; currency: string; seasonLabel: string | null;
 }
 
-const dayKey = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/* Times are the business's wall clock, not the visitor's. A tourist planning
+ * from Berlin needs to see the 06:00 sailing as 06:00, the time they have to
+ * be at the harbour. data-timezone on the snippet overrides the default. */
+export const DEFAULT_TIME_ZONE = 'Asia/Colombo';
+export const resolveTimeZone = (tz: string | null | undefined) => {
+  if (!tz) return DEFAULT_TIME_ZONE;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch { return DEFAULT_TIME_ZONE; }
+};
+const zoned = (d: Date, timeZone: string) => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).formatToParts(d).map((p) => [p.type, p.value]));
+  return { y: +parts.year, m: +parts.month, d: +parts.day, h: +parts.hour % 24, min: +parts.minute };
+};
+const dayKeyIn = (iso: string, timeZone: string) => {
+  const z = zoned(new Date(iso), timeZone);
+  return `${z.y}-${String(z.m).padStart(2, '0')}-${String(z.d).padStart(2, '0')}`;
+};
+/* Minutes east of UTC in `timeZone` on the day `key` (YYYY-MM-DD): what the
+ * slot endpoint needs to read the weekly schedule as local time. */
+export const utcOffsetMinutes = (timeZone: string, key: string) => {
+  const at = new Date(`${key}T12:00:00Z`);
+  const z = zoned(at, timeZone);
+  return Math.round((Date.UTC(z.y, z.m - 1, z.d, z.h, z.min) - at.getTime()) / 60000);
 };
 const fmtDay = (key: string) =>
   new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+const fmtTimeIn = (iso: string, timeZone: string) =>
+  new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone });
 const fmtMoney = (n: number, currency: string) =>
   `${currency} ${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-const todayKey = () => dayKey(new Date().toISOString());
 
 const post = (msg: Record<string, unknown>) => {
   if (window.parent !== window) window.parent.postMessage({ source: 'unify-booking', ...msg }, '*');
@@ -85,6 +106,10 @@ export default function EmbedBookingPage() {
   /* data-service on the snippet: the tour this page sells (a booking type id
    * or name), so a whale-watching page opens on whale watching. */
   const serviceParam = (params.get('service') ?? '').trim().toLowerCase();
+  const timeZone = resolveTimeZone(params.get('tz'));
+  const dayKey = useCallback((iso: string) => dayKeyIn(iso, timeZone), [timeZone]);
+  const fmtTime = (iso: string) => fmtTimeIn(iso, timeZone);
+  const todayKey = () => dayKey(new Date().toISOString());
 
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -167,7 +192,7 @@ export default function EmbedBookingPage() {
       map.set(k, [...(map.get(k) ?? []), d]);
     }
     return map;
-  }, [catalog]);
+  }, [catalog, dayKey]);
   const departuresOnDay = date ? departureDays.get(date) ?? [] : [];
   const departure = catalog?.departures.find((d) => d.id === departureId) ?? null;
 
@@ -177,11 +202,11 @@ export default function EmbedBookingPage() {
     let cancelled = false;
     setSlots(null);
     axios.get(`${API_BASE_URL}/bookings/available-slots`, {
-      params: { resourceId, date, bookingTypeId: serviceId || undefined },
+      params: { resourceId, date, bookingTypeId: serviceId || undefined, tz: utcOffsetMinutes(timeZone, date) },
     }).then((r) => { if (!cancelled) setSlots(r.data.slots ?? []); })
       .catch(() => { if (!cancelled) setSlots([]); });
     return () => { cancelled = true; };
-  }, [hasDepartures, resourceId, date, serviceId]);
+  }, [hasDepartures, resourceId, date, serviceId, timeZone]);
 
   /* The type that prices the form. Once a sailing is chosen it is that
    * sailing's type. Before that, the type the upcoming sailings actually
