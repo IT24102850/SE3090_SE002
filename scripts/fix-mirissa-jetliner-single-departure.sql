@@ -27,13 +27,15 @@ BEGIN;
 UPDATE "resources"
 SET "Name"        = 'Whale Watching Boat - Morning Departure',
     "Code"        = 'MJL-DEP-0600',
-    "Description" = 'Daily morning sailing from Mirissa Harbour at 06:00. Upper-deck vessel, certified crew, international whale-watching approach guidelines.',
+    "Description" = 'Boarding 06:00 – 06:30 at Mirissa Harbour · departs 06:30',
     "CustomAttributes" = jsonb_set("CustomAttributes"::jsonb, '{departureTime}', '"06:00"')::text,
     "Status"      = 'Available',
     "UpdatedAt"   = now()
 WHERE "Id" = '53595515-1c41-4619-aa33-fd02f0c0d20f'
   AND "TenantId" = 'f15bae97-fa7e-42f5-95b7-b624db319ad2';
 
+-- The description is what the booking form shows under the boat's name,
+-- so it carries the boarding window guests have to make.
 -- 06:00-10:00 is exactly one 4-hour Whale Watching slot (and one Scuba /
 -- Snorkeling slot), so the Time list shows a single choice.
 UPDATE "resource_schedules"

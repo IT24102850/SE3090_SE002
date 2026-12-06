@@ -129,7 +129,7 @@ FROM _seed_ctx ctx, _seed_branch br,
         -- One sailing a day (operator, 2026-12). The 06:30 + 10:00 pair this
         -- used to seed is retired by fix-mirissa-jetliner-single-departure.sql.
         ('Whale Watching Boat - Morning Departure', 'MJL-DEP-0600', '06:00',
-         'Daily morning sailing from Mirissa Harbour at 06:00. Upper-deck vessel, certified crew, international whale-watching approach guidelines.')
+         'Boarding 06:00 – 06:30 at Mirissa Harbour · departs 06:30')
      ) AS v(name, code, departure_time, description)
 WHERE NOT EXISTS (SELECT 1 FROM "resources" r WHERE r."Code" = v.code);
 
