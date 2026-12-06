@@ -171,6 +171,8 @@ export default function EmbedBookingPage() {
           : undefined;
         // One type: nothing to choose. Otherwise the visitor picks, unless the page named one.
         setServiceId(wanted?.id ?? (tourTypes.length === 1 ? tourTypes[0].id : ''));
+        // One boat / room / practitioner: nothing to choose, so it is shown, not asked.
+        if (r.data.resources.length === 1) setResourceId(r.data.resources[0].id);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -207,6 +209,14 @@ export default function EmbedBookingPage() {
       .catch(() => { if (!cancelled) setSlots([]); });
     return () => { cancelled = true; };
   }, [hasDepartures, resourceId, date, serviceId, timeZone]);
+
+  /* A day with exactly one open time (Mirissa's single morning sailing) has
+   * nothing to pick either: take it, and show it as information. */
+  const openSlots = useMemo(() => (slots ?? []).filter((s) => s.isAvailable), [slots]);
+  const onlySlot = openSlots.length === 1 ? openSlots[0] : null;
+  useEffect(() => {
+    if (onlySlot) setSlotStart(onlySlot.startTime);
+  }, [onlySlot]);
 
   /* The type that prices the form. Once a sailing is chosen it is that
    * sailing's type. Before that, the type the upcoming sailings actually
@@ -476,28 +486,48 @@ export default function EmbedBookingPage() {
                   </select>
                 </label>
               )}
-              <label className="ub-field">
-                <span>{catalog.resources.length > 1 ? 'Choose' : 'Service'}</span>
-                <select value={resourceId} onChange={(e) => { setResourceId(e.target.value); setSlotStart(''); }} required>
-                  <option value="">Select…</option>
-                  {catalog.resources.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                </select>
-              </label>
+              {catalog.resources.length === 1 ? (
+                <div className="ub-field ub-full">
+                  <span>{catalog.tenant.businessType === 'Tourism' ? 'Departure' : 'Service'}</span>
+                  <div className="ub-static" data-testid="ub-resource">
+                    {catalog.resources[0].name}
+                    {catalog.resources[0].description && <small>{catalog.resources[0].description}</small>}
+                  </div>
+                </div>
+              ) : (
+                <label className="ub-field">
+                  <span>Choose</span>
+                  <select value={resourceId} onChange={(e) => { setResourceId(e.target.value); setSlotStart(''); }} required>
+                    <option value="">Select…</option>
+                    {catalog.resources.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  </select>
+                </label>
+              )}
               <label className="ub-field">
                 <span>Date</span>
                 <input type="date" min={todayKey()} value={date} onChange={(e) => { setDate(e.target.value); setSlotStart(''); }} required />
               </label>
-              <label className="ub-field ub-full">
-                <span>Time</span>
-                <select value={slotStart} onChange={(e) => setSlotStart(e.target.value)} disabled={!resourceId || !date || slots === null} required>
-                  <option value="">
-                    {!resourceId || !date ? 'Choose a boat and date first' : slots === null ? 'Checking availability…' : slots.some((s) => s.isAvailable) ? 'Choose a time' : 'No times available that day'}
-                  </option>
-                  {(slots ?? []).filter((s) => s.isAvailable).map((s) => (
-                    <option key={s.startTime} value={s.startTime}>{fmtTime(s.startTime)} – {fmtTime(s.endTime)}</option>
-                  ))}
-                </select>
-              </label>
+              {openSlots.length > 1 ? (
+                <label className={catalog.resources.length === 1 ? 'ub-field' : 'ub-field ub-full'}>
+                  <span>Time</span>
+                  <select value={slotStart} onChange={(e) => setSlotStart(e.target.value)} required>
+                    <option value="">Choose a time</option>
+                    {openSlots.map((s) => (
+                      <option key={s.startTime} value={s.startTime}>{fmtTime(s.startTime)} – {fmtTime(s.endTime)}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <div className={catalog.resources.length === 1 ? 'ub-field' : 'ub-field ub-full'}>
+                  <span>Time</span>
+                  <div className={onlySlot ? 'ub-static' : 'ub-static ub-static-muted'} data-testid="ub-time" aria-live="polite">
+                    {onlySlot ? fmtTime(onlySlot.startTime)
+                      : !resourceId || !date ? (catalog.resources.length === 1 ? 'Pick a date' : 'Choose a boat and date first')
+                      : slots === null ? 'Checking availability…'
+                      : 'No times available that day'}
+                  </div>
+                </div>
+              )}
             </>
           )}
 

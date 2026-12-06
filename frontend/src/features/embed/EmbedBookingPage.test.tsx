@@ -59,7 +59,6 @@ describe('EmbedBookingPage without departures', () => {
   it('checks availability for the chosen tour', async () => {
     renderAt('?service=whale');
     await screen.findByRole('combobox', { name: 'Tour' });
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /^(Choose|Service)$/ }), 'boat');
     const date = document.querySelector('input[type="date"]') as HTMLInputElement;
     await userEvent.type(date, '2030-01-15');
     await waitFor(() =>
@@ -70,7 +69,6 @@ describe('EmbedBookingPage without departures', () => {
   it("asks for slots in the business's time zone, not the visitor's", async () => {
     renderAt('?service=whale');
     await screen.findByRole('combobox', { name: 'Tour' });
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: /^(Choose|Service)$/ }), 'boat');
     const date = document.querySelector('input[type="date"]') as HTMLInputElement;
     await userEvent.type(date, '2030-01-15');
     await waitFor(() =>
@@ -100,6 +98,36 @@ describe('matchService', () => {
     expect(matchService(types, 'Coastal Boat Tour')?.id).toBe('coastal');
     expect(matchService(types, 'snorkeling')).toBeUndefined();
     expect(matchService(types, '')).toBeUndefined();
+  });
+});
+
+describe('EmbedBookingPage with one boat and one sailing', () => {
+  const slot = { startTime: '2030-01-15T00:30:00Z', endTime: '2030-01-15T04:30:00Z', isAvailable: true };
+
+  it('shows the only boat and the only time as information, not dropdowns', async () => {
+    mocked.get = vi.fn((url: string) =>
+      url.endsWith('/catalog') ? Promise.resolve({ data: { ...catalog, resources: [{ ...catalog.resources[0], description: 'Boarding 06:00 – 06:30' }] } })
+        : Promise.resolve({ data: { slots: [slot] } }));
+    renderAt('?service=whale');
+    expect(await screen.findByTestId('ub-resource')).toHaveTextContent('Dawn Departure');
+    expect(screen.getByTestId('ub-resource')).toHaveTextContent('Boarding 06:00 – 06:30');
+    expect(screen.queryByRole('combobox', { name: /^(Choose|Service|Time)$/ })).not.toBeInTheDocument();
+
+    await userEvent.type(document.querySelector('input[type="date"]') as HTMLInputElement, '2030-01-15');
+    // 00:30 UTC is 06:00 in Mirissa.
+    await waitFor(() => expect(screen.getByTestId('ub-time')).toHaveTextContent('06:00'));
+    expect(screen.queryByRole('combobox', { name: 'Time' })).not.toBeInTheDocument();
+  });
+
+  it('still offers a dropdown when a day has more than one time', async () => {
+    mocked.get = vi.fn((url: string) =>
+      url.endsWith('/catalog') ? Promise.resolve({ data: catalog })
+        : Promise.resolve({ data: { slots: [slot, { ...slot, startTime: '2030-01-15T04:30:00Z', endTime: '2030-01-15T08:30:00Z' }] } }));
+    renderAt('?service=whale');
+    await screen.findByTestId('ub-resource');
+    await userEvent.type(document.querySelector('input[type="date"]') as HTMLInputElement, '2030-01-15');
+    const time = await screen.findByRole('combobox', { name: 'Time' });
+    expect((time as HTMLSelectElement).options).toHaveLength(3);
   });
 });
 
