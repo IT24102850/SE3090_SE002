@@ -70,7 +70,7 @@ LEFT JOIN "resource_schedules" s ON s."ResourceId" = r."Id"
 WHERE r."Id" IN ('53595515-1c41-4619-aa33-fd02f0c0d20f','c0cf0b48-b530-4238-a771-9805ffecb598')
 ORDER BY r."Name", s."DayOfWeek";
 
-SELECT b."Id", b."Title", b."StartTime" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Colombo' AS starts_colombo, b."Status"
+SELECT b."Id", b."Title", b."StartTime" AT TIME ZONE 'Asia/Colombo' AS starts_colombo, b."Status"
 FROM "bookings" b
 WHERE b."ResourceId" = 'c0cf0b48-b530-4238-a771-9805ffecb598'
   AND b."StartTime" > now()
