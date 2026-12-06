@@ -28,7 +28,7 @@ UPDATE "resources"
 SET "Name"        = 'Whale Watching Boat - Morning Departure',
     "Code"        = 'MJL-DEP-0600',
     "Description" = 'Boarding 06:00 – 06:30 at Mirissa Harbour · departs 06:30',
-    "CustomAttributes" = jsonb_set("CustomAttributes"::jsonb, '{departureTime}', '"06:00"')::text,
+    "CustomAttributes" = jsonb_set("CustomAttributes", '{departureTime}', '"06:00"'),
     "Status"      = 'Available',
     "UpdatedAt"   = now()
 WHERE "Id" = '53595515-1c41-4619-aa33-fd02f0c0d20f'
